@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Simulation Kinetische Energie</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial; padding: 20px; }
+.controls { margin-bottom: 20px; }
+canvas { max-width: 500px; }
+table, th, td { border: 1px solid black; border-collapse: collapse; padding: 5px; }
+</style>
+</head>
+
+<body>
+
+<h2>Simulation: Kinetische Energie</h2>
+
+<div class="controls">
+  <label>Masse: <span id="massVal">2</span> kg</label><br>
+  <input type="range" id="mass" min="1" max="10" step="0.5" value="2"><br><br>
+
+  <label>Geschwindigkeit: <span id="velVal">5</span> m/s</label><br>
+  <input type="range" id="vel" min="1" max="10" step="0.5" value="5"><br><br>
+
+  <button onclick="startSim()">Start</button>
+  <button onclick="saveData()">Messwert speichern</button>
+  <button onclick="clearData()">Daten löschen</button>
+</div>
+
+<canvas id="scene" width="500" height="150"></canvas>
+
+<p>Kinetische Energie: <span id="energy">0</span> J</p>
+<p>Eindringtiefe: <span id="depth">0</span></p>
+
+<h3>Messwerte</h3>
+<table>
+<tr>
+<th>m</th>
+<th>v</th>
+<th>Eindringtiefe</th>
+</tr>
+<tbody id="table"></tbody>
+</table>
+
+<h3>Diagramm</h3>
+<select id="mode">
+<option value="mass">Eindringtiefe vs. Masse</option>
+<option value="velocity">Eindringtiefe vs. Geschwindigkeit</option>
+</select>
+
+<canvas id="chart"></canvas>
+
+<script>
+let mass = 2;
+let velocity = 5;
+let data = [];
+let pos = 0;
+let running = false;
+
+const ctx = document.getElementById("scene").getContext("2d");
+
+document.getElementById("mass").oninput = e => {
+  mass = parseFloat(e.target.value);
+  document.getElementById("massVal").innerText = mass;
+};
+
+document.getElementById("vel").oninput = e => {
+  velocity = parseFloat(e.target.value);
+  document.getElementById("velVal").innerText = velocity;
+};
+
+function draw(depth = 0) {
+  ctx.clearRect(0, 0, 500, 150);
+
+  // Kugel
+  ctx.beginPath();
+  ctx.arc(pos, 100, 10, 0, 2 * Math.PI);
+  ctx.fillStyle = "red";
+  ctx.fill();
+
+  // Nagel
+  ctx.fillStyle = "blue";
+  ctx.fillRect(400, 100 - depth, 5, 40 + depth);
+
+  // Schaumstoff
+  ctx.fillStyle = "yellow";
+  ctx.fillRect(390, 100, 40, 50);
+}
+
+function startSim() {
+  pos = 0;
+  running = true;
+
+  let energy = 0.5 * mass * velocity * velocity;
+  document.getElementById("energy").innerText = energy.toFixed(2);
+
+  function animate() {
+    if (!running) return;
+
+    pos += velocity;
+
+    if (pos >= 380) {
+      running = false;
+      let depth = energy;
+      document.getElementById("depth").innerText = depth.toFixed(2);
+      draw(depth);
+      return;
+    }
+
+    draw();
+    requestAnimationFrame(animate);
+  }
+
+  animate();
+}
+
+function saveData() {
+  let energy = 0.5 * mass * velocity * velocity;
+  let depth = energy;
+
+  data.push({ m: mass, v: velocity, depth: depth });
+
+  let row = `<tr><td>${mass}</td><td>${velocity}</td><td>${depth.toFixed(2)}</td></tr>`;
+  document.getElementById("table").innerHTML += row;
+
+  updateChart();
+}
+
+function clearData() {
+  data = [];
+  document.getElementById("table").innerHTML = "";
+  updateChart();
+}
+
+let chart = new Chart(document.getElementById("chart"), {
+  type: "line",
+  data: { datasets: [{ label: "Eindringtiefe", data: [] }] },
+  options: {
+    parsing: false,
+    scales: {
+      x: { type: "linear", position: "bottom" }
+    }
+  }
+});
+
+function updateChart() {
+  let mode = document.getElementById("mode").value;
+
+  chart.data.datasets[0].data = data.map(d => ({
+    x: mode === "mass" ? d.m : d.v,
+    y: d.depth
+  }));
+
+  chart.update();
+}
+</script>
+
+</body>
+</html>
